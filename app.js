@@ -34,14 +34,30 @@ if (app.get("env") === "production") {
   sessionParms.cookie.secure = true; // serve secure cookies
 }
 
+// passport setup
 app.use(session(sessionParms));
 const passport = require("passport");
 const passportInit = require("./passport/passportInit");
-
 passportInit();
 app.use(passport.initialize());
 app.use(passport.session());
 
+// CSRF setup
+const cookieParser = require("cookie-parser");
+const csrf = require("host-csrf");
+
+app.use(cookieParser(process.env.SESSION_SECRET)); // signed cookie secret
+const csrfMiddleware = csrf.csrf();
+app.use(csrfMiddleware);
+
+// make token available to all templates
+app.use((req, res, next) => {
+  const token = csrf.getToken(req, res); // get or refresh if missing
+  res.locals.csrfToken = token;
+  next();
+});
+
+// flash
 app.use(require("connect-flash")());
 app.use(require("./middleware/storeLocals"));
 app.get("/", (req, res) => {
